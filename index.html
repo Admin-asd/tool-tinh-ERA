@@ -1,0 +1,292 @@
+<!doctype html>
+<!-- Vị trí file: wp-content/gb-tools/calculators/cong-cu-tinh-era.html -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công cụ tính ERA (Earned Run Average) bóng chày &amp; Các bước tính toán</title>
+<meta name="description" content="Tính chỉ số ERA (Earned Run Average) bóng chày từ số điểm kiếm được và số hiệp ném bóng (.1 = 1/3, .2 = 2/3), xem thống kê tương đương 9 hiệp, tỷ lệ so với ERA 4.00 và 5 bước tính chi tiết.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: Roboto, ui-sans-serif, system-ui, sans-serif;
+    --color-primary: #fdca1e; --color-primary-hover: #e8b008; --color-primary-soft: #fffbeb;
+    --color-primary-ink: #9c6406; --color-ink: #0f172a; --color-neutral: #e2e8f0;
+  }
+</style>
+</head>
+<body class="bg-white font-sans text-ink antialiased">
+<main class="mx-auto max-w-5xl p-4 sm:p-6 space-y-6">
+
+  <!-- 1. VÍ DỤ NHANH & FORM NHẬP ER / IP -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-6">
+
+    <div class="rounded-2xl border border-dashed border-amber-300 bg-primary-soft/60 p-4 sm:p-5 space-y-3">
+      <div class="text-xs sm:text-sm font-bold text-primary-ink">Ví dụ nhanh (Nhấp chuột để tải):</div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="applyEraPreset('cy_young')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+          Mùa giải Cy Young
+        </button>
+        <button type="button" onclick="applyEraPreset('average_pitcher')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+          Người ném bóng trung bình
+        </button>
+        <button type="button" onclick="applyEraPreset('all_star')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+          Màn trình diễn All-Star
+        </button>
+        <button type="button" onclick="applyEraPreset('elite_half')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+          Mùa giải Elite Half
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+        <label for="earnedRunsInput" class="text-xs sm:text-sm font-bold text-ink">Số lần chạy được phép:</label>
+        <input type="number" id="earnedRunsInput" value="45" min="0" step="1" class="sm:col-span-2 w-full rounded-xl border border-neutral focus:border-primary bg-white px-4 py-2.5 text-sm sm:text-base font-mono font-bold text-ink outline-none">
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+        <label for="inningsPitchedInput" class="text-xs sm:text-sm font-bold text-ink">Số hiệp đã ném:</label>
+        <div class="sm:col-span-2 space-y-1">
+          <input type="text" id="inningsPitchedInput" value="200" inputmode="decimal" class="w-full rounded-xl border border-neutral focus:border-primary bg-white px-4 py-2.5 text-sm sm:text-base font-mono font-bold text-ink outline-none">
+          <p id="ipNoticeText" class="hidden text-xs text-amber-800"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="rounded-xl border border-amber-300 bg-primary-soft px-4 py-3.5 text-xs sm:text-sm text-primary-ink leading-relaxed">
+      Sử dụng ký hiệu hiệp đấu bóng chày: <strong>7,1</strong> = 7 + 1/3 hiệp; <strong>7,2</strong> = 7 + 2/3 hiệp. Chỉ nhập số hiệp nguyên hoặc <strong>.1</strong> hoặc <strong>.2</strong> ở cuối, không nhập số thập phân làm tròn thành 1/3.
+    </div>
+
+    <button type="button" onclick="calculateEra()" class="w-full min-h-12 rounded-xl bg-primary hover:bg-primary-hover px-6 font-bold text-sm sm:text-base text-ink shadow-xs cursor-pointer transition-colors">
+      Tính ERA
+    </button>
+
+  </div>
+
+  <!-- 2. KẾT QUẢ ERA, THANG ĐO & 6 THẺ CHỈ SỐ -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-6">
+
+    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+      <div class="w-24 h-24 rounded-full border-4 border-primary bg-primary-soft/60 flex flex-col items-center justify-center shrink-0 shadow-2xs">
+        <span id="eraCircleScore" class="font-mono text-2xl font-bold text-ink leading-none">2.03</span>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-primary-ink mt-1">ERA</span>
+      </div>
+
+      <div class="space-y-2">
+        <h2 class="text-xl sm:text-2xl font-bold text-ink">ERA</h2>
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Chỉ số ERA đơn thuần không thể xác định thứ hạng trong giải đấu hay chất lượng của người ném bóng. Hãy so sánh các trận đấu cùng giải và cùng mùa giải, đồng thời xem xét số hiệp đấu, sân vận động và bối cảnh phòng ngự. Bảng hiển thị này sử dụng thang điểm ERA bằng số, không phải phần trăm hay điểm đánh giá hiệu suất chính thức.
+        </p>
+      </div>
+    </div>
+
+    <!-- THANH TRƯỢT THANG ERA 0 -> 5 -> 10+ -->
+    <div class="space-y-1.5">
+      <div class="flex justify-between text-xs font-mono font-semibold text-slate-500">
+        <span>ERA 0</span>
+        <span>5</span>
+        <span>10+</span>
+      </div>
+      <div class="relative h-3.5 w-full rounded-full bg-slate-100 border border-neutral overflow-visible">
+        <div id="eraProgressFill" class="h-full rounded-full bg-primary transition-all duration-300" style="width: 20.3%"></div>
+        <div id="eraMarkerPin" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-6 rounded-full bg-ink shadow-xs transition-all duration-300" style="left: 20.3%"></div>
+      </div>
+    </div>
+
+    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+      Số hiệp tương đương không được tính là số lần ra sân. Tỷ lệ = 4,00 &divide; ERA &times; 100; đây không phải là ERA+ hay so sánh thực tế giữa các đội trong giải đấu. Khi ERA = 0, tỷ lệ này không xác định (&mdash;).
+    </p>
+
+    <!-- 6 THẺ CHỈ SỐ -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statErVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">45</div>
+        <div class="text-xs sm:text-sm text-slate-600">Số lần chạy kiếm được</div>
+      </div>
+
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statIpVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">200</div>
+        <div class="text-xs sm:text-sm text-slate-600">Số hiệp ném bóng</div>
+      </div>
+
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statEqNineVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">22.2</div>
+        <div class="text-xs sm:text-sm text-slate-600">Tương đương chín hiệp</div>
+      </div>
+
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statOutsVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">600</div>
+        <div class="text-xs sm:text-sm text-slate-600">Các đầu ra đã được ghi lại</div>
+      </div>
+
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statVsFourVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">197.5</div>
+        <div class="text-xs sm:text-sm text-slate-600">Tỷ lệ so với ERA giả định là 4,00</div>
+      </div>
+
+      <div class="rounded-2xl border border-neutral bg-white p-5 text-center shadow-2xs space-y-1.5">
+        <div id="statPerNineVal" class="font-mono text-2xl sm:text-3xl font-bold text-primary-ink">2.03</div>
+        <div class="text-xs sm:text-sm text-slate-600">Số điểm kiếm được mỗi chín hiệp</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 3. CÁC BƯỚC TÍNH TOÁN (5 BƯỚC) -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-5">
+    <div class="space-y-1.5">
+      <h2 class="text-lg sm:text-xl font-bold text-ink">Các bước tính toán</h2>
+      <div class="w-40 h-0.5 bg-primary"></div>
+    </div>
+
+    <div id="eraStepsList" class="space-y-4">
+      <!-- Render JS 5 bước -->
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const ERA_PRESETS = {
+    cy_young:        { er: 45,  ip: '200' },
+    average_pitcher: { er: 72,  ip: '162' },
+    all_star:        { er: 54,  ip: '180.1' },
+    elite_half:      { er: 18,  ip: '100.2' }
+  };
+
+  function applyEraPreset(key) {
+    const p = ERA_PRESETS[key];
+    if (!p) return;
+    document.getElementById('earnedRunsInput').value = p.er;
+    document.getElementById('inningsPitchedInput').value = p.ip;
+    calculateEra();
+  }
+
+  // Phân tích ký hiệu hiệp bóng chày: .1 = 1/3 hiệp, .2 = 2/3 hiệp
+  function parseBaseballInnings(rawStr) {
+    const normalized = String(rawStr || '').trim().replace(',', '.');
+    const num = parseFloat(normalized);
+    if (!Number.isFinite(num) || num <= 0) {
+      return { outs: 3, inningsDecimal: 1 / 3, displayIp: '0.1', note: '' };
+    }
+
+    const wholeInnings = Math.floor(num);
+    const fracPart = Math.round((num - wholeInnings) * 10);
+
+    if (fracPart === 1 || fracPart === 2) {
+      const outs = wholeInnings * 3 + fracPart;
+      return {
+        outs,
+        inningsDecimal: outs / 3,
+        displayIp: `${wholeInnings}.${fracPart}`,
+        note: ''
+      };
+    }
+
+    // Nếu người dùng nhập số nguyên hoặc thập phân khác, quy đổi gần đúng sang out để tránh sai lệch lớn
+    const approxOuts = Math.max(1, Math.round(num * 3));
+    const remOuts = approxOuts % 3;
+    const w = Math.floor(approxOuts / 3);
+    const displayIp = remOuts === 0 ? `${w}` : `${w}.${remOuts}`;
+    const note = (fracPart !== 0)
+      ? `Đã quy đổi "${rawStr}" về ${approxOuts} lượt out (${displayIp} hiệp theo ký hiệu bóng chày; nên nhập .1 hoặc .2 cho phần lẻ hiệp).`
+      : '';
+
+    return {
+      outs: approxOuts,
+      inningsDecimal: approxOuts / 3,
+      displayIp,
+      note
+    };
+  }
+
+  function calculateEra() {
+    let er = parseFloat(document.getElementById('earnedRunsInput').value);
+    if (!Number.isFinite(er) || er < 0) {
+      er = 0;
+      document.getElementById('earnedRunsInput').value = 0;
+    }
+
+    const rawIp = document.getElementById('inningsPitchedInput').value;
+    const ipInfo = parseBaseballInnings(rawIp);
+
+    const noticeEl = document.getElementById('ipNoticeText');
+    if (ipInfo.note) {
+      noticeEl.textContent = ipInfo.note;
+      noticeEl.classList.remove('hidden');
+    } else {
+      noticeEl.textContent = '';
+      noticeEl.classList.add('hidden');
+    }
+
+    const numerator = er * 9;
+    const era = numerator / ipInfo.inningsDecimal;
+    const eqNineGames = ipInfo.inningsDecimal / 9;
+    const ratioVsFour = era > 0 ? (4.00 / era) * 100 : null;
+
+    const eraFormatted = era.toFixed(2);
+    const eraViComma = eraFormatted.replace('.', ',');
+
+    document.getElementById('eraCircleScore').textContent = eraFormatted;
+
+    // Thanh thang đo ERA 0 -> 10+
+    const scalePct = Math.min(100, Math.max(0, (era / 10) * 100));
+    document.getElementById('eraProgressFill').style.width = `${scalePct.toFixed(1)}%`;
+    document.getElementById('eraMarkerPin').style.left = `${scalePct.toFixed(1)}%`;
+
+    // 6 thẻ thống kê
+    document.getElementById('statErVal').textContent = `${er}`;
+    document.getElementById('statIpVal').textContent = ipInfo.displayIp;
+    document.getElementById('statEqNineVal').textContent = eqNineGames.toFixed(1);
+    document.getElementById('statOutsVal').textContent = `${ipInfo.outs}`;
+    document.getElementById('statVsFourVal').textContent = ratioVsFour !== null ? ratioVsFour.toFixed(1) : '—';
+    document.getElementById('statPerNineVal').textContent = eraFormatted;
+
+    // 5 bước tính toán
+    const ipExpr = `${ipInfo.outs} / 3`;
+    document.getElementById('eraStepsList').innerHTML = `
+      <div class="rounded-2xl border-l-4 border-primary bg-primary-soft/35 p-4 space-y-2">
+        <div class="font-bold text-sm sm:text-base text-primary-ink">1. Công thức ERA</div>
+        <div class="rounded-xl bg-primary-soft border border-amber-200 px-4 py-3 font-mono text-xs sm:text-sm text-ink">
+          ERA = (Số điểm kiếm được &times; 9) / Số hiệp ném bóng
+        </div>
+      </div>
+
+      <div class="rounded-2xl border-l-4 border-primary bg-primary-soft/35 p-4 space-y-1.5">
+        <div class="font-bold text-sm sm:text-base text-primary-ink">2. Thay thế giá trị</div>
+        <div class="font-mono text-xs sm:text-sm text-slate-700">
+          ERA = (${er} &times; 9) / (${ipExpr})
+        </div>
+      </div>
+
+      <div class="rounded-2xl border-l-4 border-primary bg-primary-soft/35 p-4 space-y-1.5">
+        <div class="font-bold text-sm sm:text-base text-primary-ink">3. Tính tử số</div>
+        <div class="font-mono text-xs sm:text-sm text-slate-700">
+          Số lần chạy ghi được &times; 9 = ${er} &times; 9 = ${numerator}
+        </div>
+      </div>
+
+      <div class="rounded-2xl border-l-4 border-primary bg-primary-soft/35 p-4 space-y-1.5">
+        <div class="font-bold text-sm sm:text-base text-primary-ink">4. Chia cho số hiệp đã ném bóng</div>
+        <div class="font-mono text-xs sm:text-sm text-slate-700">
+          ERA = ${numerator} / (${ipExpr}) = ${eraViComma}
+        </div>
+      </div>
+
+      <div class="rounded-2xl border-l-4 border-primary bg-primary-soft/35 p-4 space-y-1.5">
+        <div class="font-bold text-sm sm:text-base text-primary-ink">5. Giải thích</div>
+        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+          ERA = <strong class="font-mono text-ink">${eraFormatted}</strong>. Chỉ số ERA không đủ để đánh giá thứ hạng trong giải đấu hoặc chất lượng của người ném bóng. Hãy so sánh các trận đấu cùng giải và cùng mùa giải, đồng thời xem xét số hiệp đấu, sân vận động và bối cảnh phòng ngự. Bảng hiển thị này sử dụng thang điểm ERA bằng số, không phải phần trăm hay điểm đánh giá hiệu suất chính thức.
+        </p>
+      </div>
+    `;
+  }
+
+  // Khởi tạo mặc định giống ảnh mẫu (ER = 45, IP = 200 -> ERA = 2.03)
+  calculateEra();
+</script>
+</body>
+</html>
